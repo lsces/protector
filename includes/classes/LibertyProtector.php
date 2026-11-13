@@ -57,6 +57,32 @@ class LibertyProtector extends LibertyBase {
 	}
 
 	/**
+	* Give many content items the same role(s) in one go: their rows in liberty_content_role_map are deleted and the new ones inserted, a statement per
+	* role for each block of items rather than a pair per item. $pRoleValue is what storeProtection() takes for 'role_id' - a single role in single-role
+	* mode (-1 or null for none), a list of roles otherwise. Run it inside a transaction when the caller wants all or nothing.
+	*
+	* @param list<int> $pContentIds
+	* @param int|list<int>|null $pRoleValue
+	* @return int  items given the access
+	*/
+	public function storeProtectionMany( array $pContentIds, $pRoleValue ): int {
+		global $gBitSystem;
+		$ids = array_values( array_unique( array_filter( array_map( 'intval', $pContentIds ), fn( $id ) => $id > 0 ) ) );
+		$roles = array_values( array_unique( array_filter( array_map( 'intval', (array)$pRoleValue ), fn( $r ) => $r > 0 ) ) );
+		if( $gBitSystem->isFeatureActive( 'protector_single_role' ) ) {
+			$roles = array_slice( $roles, 0, 1 );
+		}
+		foreach( array_chunk( $ids, 500 ) as $block ) {
+			$list = implode( ',', $block );
+			$this->mDb->query( "DELETE FROM `".BIT_DB_PREFIX."liberty_content_role_map` WHERE `content_id` IN ( $list )" );
+			foreach( $roles as $roleId ) {
+				$this->mDb->query( "INSERT INTO `".BIT_DB_PREFIX."liberty_content_role_map` ( `role_id`, `content_id` ) SELECT $roleId, `content_id` FROM `".BIT_DB_PREFIX."liberty_content` WHERE `content_id` IN ( $list )" );
+			}
+		}
+		return count( $ids );
+	}
+
+	/**
 	* Delete entry(ies) from liberty_content_role_map table with content_id.
 	* 
 	* @var object $pContent 
