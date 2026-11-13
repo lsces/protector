@@ -153,8 +153,18 @@ function protector_content_store( $pObject, $pParamHash ) {
 	$errors = null;
 	// If a content access system is active, let's call it
 	if( $gBitSystem->isPackageActive( 'protector' ) ) {
+		$before = array_keys( $gProtector->getProtectionList( $pParamHash['content_id'] ?? 0 ) );
 		if( !$gProtector->storeProtection( $pParamHash ) ) {
 			$errors['protector'] = $gProtector->mErrors['security'];
+		} elseif( !empty( $pParamHash['protector']['apply_inside'] ) && method_exists( $pObject, 'getContainedContentIds' ) ) {
+			// The box on the form: access is kept per item, so a container's own change reaches what is inside it only when asked. Done when the roles
+			// actually changed; any container type can answer getContainedContentIds() (a fisheye gallery does).
+			$after = array_keys( $gProtector->getProtectionList( $pParamHash['content_id'] ) );
+			sort( $before );
+			sort( $after );
+			if( $before !== $after ) {
+				$gProtector->storeProtectionMany( $pObject->getContainedContentIds(), $pParamHash['protector']['role_id'] ?? null );
+			}
 		}
 	}
 	return $errors;
@@ -257,6 +267,8 @@ function protector_content_edit( $pContent, $pFunctionParam ) {
 	}
 	if ( isset( $serviceHash['protector']['role'] ) ) { $prot = array_keys( $serviceHash['protector']['role'] ); }
 	$serviceHash['protector']['role_id'] = empty( $prot[0] ) ? -1 : $prot[0];
+	// how many items a container holds, for the "apply to everything inside" box (0 for anything that is not a container)
+	$gBitSmarty->assign( 'protectorInsideCount', $pContent->mContentId && method_exists( $pContent, 'getContainedContentIds' ) ? count( $pContent->getContainedContentIds() ) : 0 );
 	$gBitSmarty->assign( 'serviceHash', $serviceHash );
 	$gBitSmarty->assign( 'protectorRolesId', $protectorRolesId );
 	$gBitSmarty->assign( 'protectorRoles', $roles );

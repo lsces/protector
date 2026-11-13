@@ -13,6 +13,10 @@
 			{/foreach}
 			{formhelp note="Users assigned to these roles can view this content item."}
 		{/if}
+		{if $protectorInsideCount}
+			<br/><label><input type="checkbox" name="protector[apply_inside]" value="1"{if !$smarty.request.protector || $smarty.request.protector.apply_inside} checked="checked"{/if} /> {tr}If the access above changes, apply it to everything inside{/tr} ({$protectorInsideCount} {tr}items{/tr})</label>
+			{formhelp note="Access is kept per item, so without this only this item's own page changes. Clear it to leave what is inside as it is."}
+		{/if}
 	{/forminput}
 </div>
 {/strip}
